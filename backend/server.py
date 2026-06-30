@@ -14,8 +14,11 @@ from typing import List, Optional, Literal
 
 from fastapi import FastAPI, APIRouter, HTTPException, Depends, Request, Response, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response as FastAPIResponse
 from motor.motor_asyncio import AsyncIOMotorClient
 from pydantic import BaseModel, Field, EmailStr, ConfigDict
+
+from services import twilio_service, razorpay_service, pdf_service
 
 # ---------------- App / DB ----------------
 mongo_url = os.environ["MONGO_URL"]
@@ -632,6 +635,120 @@ async def analytics_overview(user: dict = Depends(get_current_user)):
 @api.get("/")
 async def root():
     return {"status": "ok", "service": "Clinic SaaS"}
+
+
+# ---------------- Reminders (Twilio) ----------------
+class ReminderIn(BaseModel):
+    appointment_id: str
+    channel: Literal["sms", "whatsapp"] = "sms"
+
+
+@api.get("/integrations/status")
+async def integrations_status(user: dict = Depends(get_current_user)):
+    return {
+        "twilio_sms": twilio_service.is_configured("sms"),
+        "twilio_whatsapp": twilio_service.is_configured("whatsapp"),
+        "razorpay": razorpay_service.is_configured(),
+    }
+
+
+@api.post("/reminders/send")
+async def send_reminder(body: ReminderIn, user: dict = Depends(require_roles("admin", "reception", "doctor"))):
+    appt = await db.appointments.find_one({"id": body.appointment_id, "org_id": user["org_id"]}, {"_id": 0})
+    if not appt:
+        raise HTTPException(status_code=404, detail="Appointment not found")
+    patient = await db.patients.find_one({"id": appt["patient_id"], "org_id": user["org_id"]}, {"_id": 0})
+    if not patient or not patient.get("phone"):
+        raise HTTPException(status_code=400, detail="Patient has no phone number")
+    doctor = await db.users.find_one({"id": appt["doctor_id"]}, {"_id": 0})
+    when = appt["scheduled_at"].replace("T", " ")[:16]
+    org = await db.organizations.find_one({"id": user["org_id"]}, {"_id": 0})
+    body_text = (
+        f"Reminder: appointment at {org.get('name', 'the clinic')} on {when} "
+        f"with Dr. {doctor.get('name', '')} (Token #{appt.get('token_no', '-')})."
+    )
+    result = twilio_service.send_message(patient["phone"], body_text, body.channel)
+    await db.reminders.insert_one({
+        "id": str(uuid.uuid4()),
+        "org_id": user["org_id"],
+        "appointment_id": body.appointment_id,
+        "channel": body.channel,
+        "to": patient["phone"],
+        "result": result,
+        "created_at": now_iso(),
+    })
+    if not result.get("ok"):
+        raise HTTPException(status_code=400, detail=result)
+    return result
+
+
+# ---------------- Razorpay ----------------
+class RzpVerify(BaseModel):
+    invoice_id: str
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+
+
+@api.post("/invoices/{iid}/payment-link")
+async def create_payment_link(iid: str, user: dict = Depends(require_roles("admin", "reception", "patient"))):
+    inv = await db.invoices.find_one({"id": iid, "org_id": user["org_id"]}, {"_id": 0})
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    balance = max(inv["total"] - inv.get("paid", 0), 0)
+    if balance <= 0:
+        raise HTTPException(status_code=400, detail="Invoice already paid")
+    res = razorpay_service.create_order(balance, receipt=inv["number"], notes={"invoice_id": iid, "org_id": user["org_id"]})
+    if not res.get("ok"):
+        raise HTTPException(status_code=400, detail=res)
+    await db.invoices.update_one({"id": iid}, {"$set": {"razorpay_order_id": res["order"]["id"]}})
+    return {"order_id": res["order"]["id"], "amount": res["order"]["amount"], "currency": res["order"]["currency"], "key_id": res["key_id"]}
+
+
+@api.post("/invoices/payment-verify")
+async def verify_payment(body: RzpVerify, user: dict = Depends(get_current_user)):
+    inv = await db.invoices.find_one({"id": body.invoice_id, "org_id": user["org_id"]}, {"_id": 0})
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    if not razorpay_service.verify_signature(body.razorpay_order_id, body.razorpay_payment_id, body.razorpay_signature):
+        raise HTTPException(status_code=400, detail="Signature verification failed")
+    balance = max(inv["total"] - inv.get("paid", 0), 0)
+    new_paid = round(inv.get("paid", 0) + balance, 2)
+    payment = {"amount": balance, "method": "online", "at": now_iso(), "rzp_payment_id": body.razorpay_payment_id}
+    await db.invoices.update_one(
+        {"id": body.invoice_id, "org_id": user["org_id"]},
+        {"$set": {"paid": new_paid, "status": "paid"}, "$push": {"payments": payment}},
+    )
+    return {"ok": True}
+
+
+# ---------------- PDF ----------------
+@api.get("/invoices/{iid}/pdf")
+async def invoice_pdf_route(iid: str, user: dict = Depends(get_current_user)):
+    inv = await db.invoices.find_one({"id": iid, "org_id": user["org_id"]}, {"_id": 0})
+    if not inv:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    patient = await db.patients.find_one({"id": inv["patient_id"]}, {"_id": 0}) or {}
+    org = await db.organizations.find_one({"id": user["org_id"]}, {"_id": 0}) or {}
+    pdf = pdf_service.invoice_pdf(inv, patient, org)
+    return FastAPIResponse(
+        content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{inv.get("number", "invoice")}.pdf"'},
+    )
+
+
+@api.get("/prescriptions/{rid}/pdf")
+async def prescription_pdf_route(rid: str, user: dict = Depends(get_current_user)):
+    rx = await db.prescriptions.find_one({"id": rid, "org_id": user["org_id"]}, {"_id": 0})
+    if not rx:
+        raise HTTPException(status_code=404, detail="Prescription not found")
+    patient = await db.patients.find_one({"id": rx["patient_id"]}, {"_id": 0}) or {}
+    org = await db.organizations.find_one({"id": user["org_id"]}, {"_id": 0}) or {}
+    pdf = pdf_service.prescription_pdf(rx, patient, org)
+    return FastAPIResponse(
+        content=pdf, media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="rx-{rid[:8]}.pdf"'},
+    )
 
 
 # ---------------- Seed Demo Org ----------------

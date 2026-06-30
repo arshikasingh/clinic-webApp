@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Receipt as ReceiptIcon } from "lucide-react";
+import { Plus, Trash2, Receipt as ReceiptIcon, FileDown, CreditCard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, formatApiError } from "@/lib/api";
+import { api, API_BASE, formatApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
@@ -73,6 +73,57 @@ export default function Invoices() {
       load();
     } catch (e2) {
       toast.error(formatApiError(e2.response?.data?.detail));
+    }
+  };
+
+  const downloadPdf = async (id, number) => {
+    const token = localStorage.getItem("access_token");
+    const res = await fetch(`${API_BASE}/invoices/${id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" });
+    if (!res.ok) { toast.error("Failed to download PDF"); return; }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${number || "invoice"}.pdf`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const loadRazorpayScript = () => new Promise((resolve) => {
+    if (window.Razorpay) return resolve(true);
+    const s = document.createElement("script");
+    s.src = "https://checkout.razorpay.com/v1/checkout.js";
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.body.appendChild(s);
+  });
+
+  const payOnline = async (inv) => {
+    try {
+      const { data } = await api.post(`/invoices/${inv.id}/payment-link`);
+      const ok = await loadRazorpayScript();
+      if (!ok) { toast.error("Razorpay checkout failed to load"); return; }
+      const rzp = new window.Razorpay({
+        key: data.key_id,
+        amount: data.amount,
+        currency: data.currency,
+        order_id: data.order_id,
+        name: "Verdant Clinic",
+        description: inv.number,
+        handler: async (resp) => {
+          try {
+            await api.post(`/invoices/payment-verify`, { invoice_id: inv.id, ...resp });
+            toast.success("Payment successful");
+            load();
+          } catch (e3) { toast.error(formatApiError(e3.response?.data?.detail)); }
+        },
+        theme: { color: "#3A5A40" },
+      });
+      rzp.open();
+    } catch (e2) {
+      const d = e2.response?.data?.detail;
+      if (d && typeof d === "object" && d.hint) toast.error(d.hint);
+      else toast.error(formatApiError(d) || e2.message);
     }
   };
 
@@ -143,6 +194,14 @@ export default function Invoices() {
                   <TableCell>₹{(i.paid || 0).toFixed(2)}</TableCell>
                   <TableCell><Badge variant={i.status === "paid" ? "secondary" : "default"} className="capitalize">{i.status}</Badge></TableCell>
                   <TableCell className="text-right">
+                    <Button size="sm" variant="ghost" onClick={() => downloadPdf(i.id, i.number)} data-testid={`inv-pdf-${i.id}`}>
+                      <FileDown className="mr-1 h-3.5 w-3.5" /> PDF
+                    </Button>
+                    {i.status !== "paid" && (
+                      <Button size="sm" variant="ghost" onClick={() => payOnline(i)} data-testid={`inv-online-${i.id}`}>
+                        <CreditCard className="mr-1 h-3.5 w-3.5" /> Pay online
+                      </Button>
+                    )}
                     {canCreate && i.status !== "paid" && (
                       <Button size="sm" variant="outline" onClick={() => setPayDlg({ id: i.id, amount: (i.total - (i.paid || 0)).toFixed(2), method: "cash" })} data-testid={`inv-pay-${i.id}`}>
                         <ReceiptIcon className="mr-1 h-3.5 w-3.5" /> Record payment

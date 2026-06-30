@@ -1,0 +1,23 @@
+{
+  "summary": "Verified Twilio SMS/WhatsApp + Razorpay skeleton-mode integrations and live PDF generation, plus frontend buttons/toasts. All success criteria met. Twilio and Razorpay correctly return HTTP 400 with {ok:false, reason:'not_configured', hint:'...'} per skeleton-mode design. PDFs (invoice + prescription) generated as valid %PDF- streams. Frontend wires up PDF download buttons, Pay online button (Razorpay toast hint), and Remind dropdown (Twilio toast hint).",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "Auth: admin@demo.clinic and reception@demo.clinic logins succeed (access_token returned)",
+    "GET /api/integrations/status -> 200 {twilio_sms:false, twilio_whatsapp:false, razorpay:false}",
+    "POST /api/reminders/send (sms) -> 400 {ok:false, reason:'not_configured', hint:'Add TWILIO_*...'} (SKELETON SUCCESS)",
+    "POST /api/invoices/{id}/payment-link -> 400 {ok:false, reason:'not_configured', hint:'Add RAZORPAY_KEY_ID...'} (SKELETON SUCCESS)",
+    "POST /api/invoices/payment-verify with bad signature -> 400 'Signature verification failed'",
+    "GET /api/invoices/{id}/pdf -> 200 application/pdf, 2487 bytes, valid %PDF- header (admin AND reception)",
+    "GET /api/prescriptions/{id}/pdf -> 200 application/pdf, 2199 bytes, valid %PDF- header",
+    "Frontend /app/invoices renders inv-pdf-{id} (x2) and inv-online-{id} (x1) buttons; clicking Pay online triggers /payment-link (400) and surfaces RAZORPAY hint toast",
+    "Frontend /app/prescriptions renders rx-pdf-{id} buttons (x2)",
+    "Frontend /app/appointments renders appt-remind-{id} dropdown; SMS click triggers /reminders/send (400) and surfaces TWILIO hint toast",
+    "Admin login lands on dashboard with KPIs, today's appointments, and doctor activity rendering correctly (regression)"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "mocked_apis_note": "Twilio and Razorpay are intentionally in SKELETON MODE (empty .env keys). The 400 + not_configured + hint responses are the EXPECTED success path for this iteration, not failures."
+}

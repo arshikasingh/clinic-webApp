@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, FileDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,7 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { api, formatApiError } from "@/lib/api";
+import { api, API_BASE, formatApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 
@@ -132,7 +132,17 @@ export default function Prescriptions() {
                   <p className="font-display text-lg font-bold">{p.diagnosis}</p>
                   <p className="text-sm text-muted-foreground">{p.patient_name} · {p.doctor_name}</p>
                 </div>
-                <span className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</span>
+                  <Button size="sm" variant="ghost" data-testid={`rx-pdf-${p.id}`} onClick={async () => {
+                    const token = localStorage.getItem("access_token");
+                    const res = await fetch(`${API_BASE}/prescriptions/${p.id}/pdf`, { headers: token ? { Authorization: `Bearer ${token}` } : {}, credentials: "include" });
+                    if (!res.ok) { toast.error("Failed to download"); return; }
+                    const blob = await res.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a"); a.href = url; a.download = `rx-${p.id.slice(0,8)}.pdf`; a.click(); URL.revokeObjectURL(url);
+                  }}><FileDown className="h-3.5 w-3.5" /></Button>
+                </div>
               </div>
               <ul className="mt-4 space-y-1 text-sm">
                 {p.items.map((m, i) => (

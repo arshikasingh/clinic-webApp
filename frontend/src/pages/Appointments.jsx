@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, CalendarDays } from "lucide-react";
+import { Plus, CalendarDays, MessageSquare, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Calendar } from "@/components/ui/calendar";
 import { api, formatApiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
@@ -65,6 +66,17 @@ export default function Appointments() {
   const updateStatus = async (id, status) => {
     await api.patch(`/appointments/${id}`, { status });
     load();
+  };
+
+  const sendReminder = async (appointment_id, channel) => {
+    try {
+      await api.post("/reminders/send", { appointment_id, channel });
+      toast.success(`${channel === "sms" ? "SMS" : "WhatsApp"} reminder sent`);
+    } catch (e2) {
+      const d = e2.response?.data?.detail;
+      if (d && typeof d === "object" && d.hint) toast.error(d.hint);
+      else toast.error(formatApiError(d) || e2.message);
+    }
   };
 
   return (
@@ -135,15 +147,26 @@ export default function Appointments() {
                   <div className="flex items-center gap-2">
                     <Badge className="capitalize">{a.status.replace("_", " ")}</Badge>
                     {["admin", "reception", "doctor"].includes(user?.role) && (
-                      <Select value={a.status} onValueChange={(v) => updateStatus(a.id, v)}>
-                        <SelectTrigger className="w-[150px]" data-testid={`appt-status-${a.id}`}><SelectValue /></SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="scheduled">Scheduled</SelectItem>
-                          <SelectItem value="in_progress">In progress</SelectItem>
-                          <SelectItem value="completed">Completed</SelectItem>
-                          <SelectItem value="cancelled">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button size="sm" variant="outline" data-testid={`appt-remind-${a.id}`}><Send className="mr-1 h-3.5 w-3.5" /> Remind</Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => sendReminder(a.id, "sms")} data-testid={`remind-sms-${a.id}`}><MessageSquare className="mr-2 h-4 w-4" /> SMS</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => sendReminder(a.id, "whatsapp")} data-testid={`remind-wa-${a.id}`}><MessageSquare className="mr-2 h-4 w-4" /> WhatsApp</DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                        <Select value={a.status} onValueChange={(v) => updateStatus(a.id, v)}>
+                          <SelectTrigger className="w-[150px]" data-testid={`appt-status-${a.id}`}><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="scheduled">Scheduled</SelectItem>
+                            <SelectItem value="in_progress">In progress</SelectItem>
+                            <SelectItem value="completed">Completed</SelectItem>
+                            <SelectItem value="cancelled">Cancelled</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </>
                     )}
                   </div>
                 </li>
