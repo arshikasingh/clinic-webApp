@@ -1,0 +1,106 @@
+{
+  "theme": "LIGHT",
+  "archetype": "1 (Organic & Earthy)",
+  "rationale": "Medical/Clinic apps require trust, warmth, and calm. Dark/Tech themes feel cold. Organic & Earthy brings grounding and approachability. Dashboard requires high clarity without visual distortion.",
+  "colors": {
+    "primary": "#3A5A40",
+    "primary_hover": "#344E36",
+    "secondary": "#A3B18A",
+    "accent": "#588157",
+    "background": "#F9F9F8",
+    "surface": "#FFFFFF",
+    "text_primary": "#1C241E",
+    "text_secondary": "#5C6B61",
+    "border": "#E5E8E5",
+    "success": "#2D6A4F",
+    "warning": "#F4A261",
+    "danger": "#E63946",
+    "dark_mode": {
+      "background": "#121413",
+      "surface": "#1A1D1B",
+      "text_primary": "#E8EAE9",
+      "text_secondary": "#A0A8A3",
+      "border": "#2C332F",
+      "primary": "#A3B18A",
+      "primary_hover": "#B5C2A1"
+    }
+  },
+  "typography": {
+    "headings": {
+      "font_family": "Manrope, sans-serif",
+      "weights": ["400", "700", "800"],
+      "sizes": {
+        "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight leading-tight",
+        "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight leading-snug",
+        "h3": "text-xl sm:text-2xl tracking-tight leading-snug",
+        "h4": "text-lg sm:text-xl font-bold"
+      }
+    },
+    "body": {
+      "font_family": "IBM Plex Sans, sans-serif",
+      "weights": ["400", "500", "600"],
+      "sizes": {
+        "base": "text-base leading-relaxed",
+        "sm": "text-sm leading-relaxed",
+        "xs": "text-xs uppercase tracking-[0.2em]"
+      }
+    }
+  },
+  "spacing_and_layout": {
+    "general": "Generous Spacing Philosophy. Use p-6, p-8, p-12 for containers.",
+    "grid_modes": {
+      "marketing": "grid-cols-1 md:grid-cols-8 lg:grid-cols-12 gap-8 to gap-12. Push asymmetry. Max 80vh for mobile images.",
+      "dashboard": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-4 or gap-6. Dense, compact, every pixel utilized. Use h-full on children."
+    },
+    "surfaces": "Flat Solid surfaces instead of Glass for Medical apps to prevent visual refraction of data.",
+    "borders": "Subtle border (1px border-border) with no shadow or very soft ambient shadow. Sharp inner contrasts to ensure accessibility."
+  },
+  "components": {
+    "buttons": "Rounded edges (rounded-md), primary background with crisp white text. Hover states must darken primary color and retain high contrast text.",
+    "cards": "Flat background, 1px subtle border, no shadow by default. On hover: slight lift (-translate-y-1) and shadow-sm.",
+    "inputs": "Shadcn defaults customized with soft border colors and focus:ring-2 focus:ring-[#A3B18A].",
+    "navigation": "Sticky header with Solid Background and hard bottom border. Accessible mobile hamburger menu.",
+    "tables": "Shadcn table with alternating row colors or simple clean borders for dense medical data."
+  },
+  "animations": {
+    "hover": "transition-transform 0.2s ease, opacity 0.2s ease",
+    "entrance": "framer-motion fade-in and slide-up (y: 20) with staggered children",
+    "accessibility": "respect prefers-reduced-motion"
+  },
+  "icons_and_assets": {
+    "library": "lucide-react",
+    "style": "Clean, distinct, minimal strokes"
+  },
+  "media_urls": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1762625570087-6d98fca29531?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDk1Nzl8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBjbGluaWMlMjB3YWl0aW5nJTIwcm9vbXxlbnwwfHx8fDE3ODI4MDMyNTZ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Modern waiting room with chairs and inspirational sign."
+    },
+    "features_doctor": {
+      "url": "https://images.unsplash.com/photo-1631217873436-b0fa88e71f0a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHwzfHxkb2N0b3IlMjBzbWlsaW5nJTIwcGF0aWVudHxlbnwwfHx8fDE3ODI4MDMyNTZ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Doctor holding a white tablet computer."
+    },
+    "technology_showcase": {
+      "url": "https://images.unsplash.com/photo-1666886573301-b5d526cfd518?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MjJ8MHwxfHNlYXJjaHwxfHxoZWFsdGhjYXJlJTIwdGVjaG5vbG9neSUyMHRhYmxldHxlbnwwfHx8fDE3ODI4MDMyNTZ8MA&ixlib=rb-4.1.0&q=85",
+      "description": "Person using a tablet in a healthcare setting."
+    },
+    "sponsor_logo_1": {
+      "url": "https://images.pexels.com/photos/26576975/pexels-photo-26576975.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Favour Media logo"
+    }
+  },
+  "accessibility_and_testing": {
+    "contrast": "Minimum 4.5:1 for normal text, 3:1 for large text.",
+    "testing_attributes": "All interactive elements MUST include data-testid attribute (e.g., data-testid='login-submit-button')."
+  },
+  "instructions_to_main_agent": [
+    "Do not use generic Inter font for headings. Use Manrope for headings and IBM Plex Sans for body.",
+    "Avoid Glassmorphism for the medical dashboard. Use Flat Solid surfaces with 1px border for data clarity.",
+    "Always apply hover and focus states with proper contrast.",
+    "Ensure dark mode toggles cleanly map to the dark mode palette provided.",
+    "For the marketing page hero section, use a gradient overlay over the image instead of a flat blanket opacity.",
+    "Include 'data-testid' attributes on all key interactive elements.",
+    "Prioritize Shadcn/UI components for dashboard, customize them with generous spacing (p-6, p-8) where appropriate.",
+    "Design is multi-tenant: ensure the UI clearly indicates which clinic context the user is operating within."
+  ]
+}
