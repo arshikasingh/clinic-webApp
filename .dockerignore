@@ -1,0 +1,13 @@
+**/node_modules
+**/.venv
+**/__pycache__
+**/.env
+**/.env.local
+**/build
+**/dist
+**/.git
+**/coverage
+**/test_reports
+mongo-data
+backups
+*.log

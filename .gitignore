@@ -78,7 +78,26 @@ agenthub/agents/youtube/db
 
 memory/test_credentials.md
 
+# Local data / backups
+mongo-data/
+backups/
+*.dump
+*.gz
+
+# Test reports
+test_reports/
+
+# Emergent runtime artefacts (safe to ignore in your own clone)
+/memory/
+/test_reports/
+/design_guidelines.json
+/auth_testing.md
+
+# Generated PDFs
+*.pdf
+
 # Mobile development
 android-sdk/frontend/node_modules/.cache/default-development/5.pack
 frontend/node_modules/.cache/default-development/5.pack
 frontend/node_modules/.cache/default-development/6.pack
+frontend/node_modules/.cache/default-development/0.pack
