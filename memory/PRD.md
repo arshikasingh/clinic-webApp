@@ -40,6 +40,10 @@ Build a production-ready **multi-tenant Clinic Management SaaS** delivered in 3 
 - Analytics dashboard: KPI cards, 7-day revenue line chart, per-doctor bar chart.
 - Dark mode toggle (next-themes), responsive sidebar w/ mobile hamburger.
 - All endpoints `/api/*` prefixed; multi-tenant isolation verified end-to-end.
+- **Twilio SMS + WhatsApp reminders** (skeleton — empty keys → friendly hint toast). UI: Remind dropdown per appointment.
+- **Razorpay checkout** for invoice online payments (skeleton — empty keys → friendly hint toast). Server-side signature verification + webhook-ready helpers in place.
+- **PDF generation** (live, local via reportlab) for both invoices and prescriptions. Download buttons on each row/card.
+
 
 ## Test Status
 - Iteration 1: blocked on `/auth/register` 500 (ObjectId leak) → fixed.
