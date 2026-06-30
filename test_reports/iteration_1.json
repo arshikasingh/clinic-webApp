@@ -1,0 +1,43 @@
+{
+  "summary": "First-finish smoke test. Landing page, demo admin login, and dashboard with role-based sidebar all working. CRITICAL: /auth/register returns 500 (ObjectId serialization bug) — entirely blocks new-clinic signup and the explicit multi-tenant isolation acceptance test. Did not proceed deeper into create flows because primary blocker must be fixed first.",
+  "tested_scope": ["frontend", "backend", "auth", "integration"],
+  "passed": [
+    "GET / landing page renders hero, CTAs (Sign in, Start free)",
+    "POST /api/auth/login (admin@demo.clinic/Admin@123) returns 200 with user, organization, access_token",
+    "GET /api/auth/me with Bearer token returns current user",
+    "GET /api/analytics/overview for Demo org returns patients=1, doctors=1 (seeded data intact)",
+    "GET /api/patients for Demo returns the seeded patient",
+    "POST /api/auth/login with bad credentials returns 401",
+    "Frontend /login flow: demo-admin quick-fill button populates fields, login-submit navigates to /app",
+    "Admin dashboard shows full sidebar: Dashboard, Patients, Appointments, Prescriptions, Invoices, Doctors, Staff & Roles, Medicines, Analytics (role-based nav working for admin)"
+  ],
+  "failed": [
+    {
+      "area": "backend /api/auth/register",
+      "issue": "Endpoint returns 500 Internal Server Error. Root cause: db.organizations.insert_one(org) mutates the dict by adding MongoDB _id (ObjectId). The handler then returns {organization: org, ...} without popping _id, so FastAPI's jsonable_encoder raises ValueError: ObjectId is not iterable / vars() argument must have __dict__.",
+      "evidence": "backend.err.log: 'ValueError: [TypeError(\"\\'ObjectId\\' object is not iterable\"), TypeError(\\'vars() argument must have __dict__ attribute\\')]' at fastapi/encoders.py during serialize_response. server.py line 219 inserts org, line 238 returns org without org.pop(\"_id\"). user.pop(\"_id\", None) is done on line 236 but the same fix is missing for org.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "frontend /register",
+      "issue": "Register form submission shows red 'Something went wrong. Please try again.' toast/error. Direct consequence of the backend 500 above. New clinic cannot be created via UI.",
+      "evidence": "Playwright screenshot after submitting valid register form (clinic_name, admin_name, email, password) — error banner visible top-right and inline below password field; URL stays at /register.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "multi-tenant isolation acceptance check",
+      "issue": "Cannot verify the explicit requirement 'new clinic registered via /register shows patients=0 while Demo Clinic data is intact' because registration itself is broken. Demo Clinic side of the check verified (patients=1, isolated), but the new-org side is unreachable.",
+      "evidence": "After register 500, attempting to login with the just-attempted email returns 401 (Invalid email or password), so it is unclear whether the user/org were persisted before the serialization error or rolled back; either way the documented signup flow is non-functional.",
+      "priority": "HIGH"
+    }
+  ],
+  "action_items": [
+    "Fix /api/auth/register in /app/backend/server.py: add `org.pop(\"_id\", None)` after `await db.organizations.insert_one(org)` (line ~219), mirroring the existing user.pop(\"_id\", None). Optionally do the same in any other endpoint that returns a freshly-inserted Mongo document.",
+    "Audit other POST endpoints (/users, /patients, /doctors, /appointments, /prescriptions, /medicines, /invoices) for the same pattern — insert_one mutates the dict and many handlers likely return it; this same 500 will reappear in create flows.",
+    "After fix, re-run: register a fresh clinic via UI, verify redirect to /app, then call /api/analytics/overview with the new token and assert patients=0; also confirm Demo Clinic still has patients=1."
+  ],
+  "success_rate": {"backend": "70%", "frontend": "60%"},
+  "retest_needed": true,
+  "full_testing_deferred": true,
+  "test_credentials": "Loaded from /app/memory/test_credentials.md — valid and working for admin@demo.clinic"
+}
