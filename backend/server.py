@@ -217,6 +217,7 @@ async def register_org(body: OrgRegister, response: Response):
         "created_at": now_iso(),
     }
     await db.organizations.insert_one(org)
+    org.pop("_id", None)
 
     user_id = str(uuid.uuid4())
     user = {

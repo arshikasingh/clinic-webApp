@@ -1,0 +1,50 @@
+{
+  "summary": "Re-test after register fix. /api/auth/register now returns 200 and produces an isolated workspace. End-to-end UI + API validation across all roles and core create flows is green. Only minor data-testid gaps found (not blockers).",
+  "tested_scope": ["frontend", "backend", "auth", "integration"],
+  "passed": [
+    "POST /api/auth/register returns 200 with user/org/access_token; new org has patients=0 while Demo Clinic still has patients=1 (multi-tenant isolation verified at API)",
+    "UI /register flow lands new clinic admin in /app (verified end-to-end)",
+    "Login + role-based sidebar for all 4 demo accounts: admin sees Staff & Roles + Analytics; doctor does NOT see Invoices/Staff & Roles; reception does NOT see Prescriptions/Analytics; patient sees only Dashboard, Appointments, Prescriptions, Invoices",
+    "Admin adds staff (role=doctor) via add-staff-btn → appears in Staff table",
+    "Reception creates patient via add-patient-btn + patient-name/patient-phone/patient-save → appears in table; patient-search filters",
+    "Reception books appointment via add-appt-btn (appt-patient/appt-doctor/appt-time/appt-reason/appt-save) → appears with token badge",
+    "Appointment status change via appt-status-{id} dropdown → 'completed' badge persists",
+    "Doctor creates prescription via add-rx-btn + rx-patient/rx-diagnosis/medication row + rx-save → card appears in grid with med details",
+    "Doctor adds medicine via med-name + med-save → appears; med-search filters",
+    "Reception creates invoice (add-invoice-btn) line 'Consultation' qty 1 amount 500 → status 'unpaid' total ₹500; pays via inv-pay-{id} + pay-amount=500 + pay-method=cash + pay-save → status updates to 'Paid'",
+    "Admin /app/analytics renders KPI cards (Patients/Doctors/Appointments/Revenue) and 2+ charts (svg count=20) with no errors",
+    "Theme toggle (data-testid theme-toggle) switches html class light↔dark",
+    "logout-btn in sidebar footer clears session and returns to /login"
+  ],
+  "failed": [],
+  "minor_findings": [
+    {
+      "area": "frontend /app/invoices testid mismatch with spec",
+      "issue": "Spec says 'add-inv-btn' but actual data-testid is 'add-invoice-btn'. Flow works; cosmetic test-spec/implementation drift.",
+      "priority": "LOW"
+    },
+    {
+      "area": "frontend prescriptions medication row testability",
+      "issue": "Medication row inputs (medicine/dosage/frequency/duration) lack data-testid; only row container has rx-item-0. Tests must rely on placeholders. Add per-field testids (e.g., rx-item-0-medicine) to improve robustness.",
+      "priority": "LOW"
+    },
+    {
+      "area": "frontend invoices line-item testability",
+      "issue": "Invoice line-item inputs (description/qty/amount) lack data-testid; tests rely on placeholders. Consider adding inv-item-{idx}-desc/-qty/-amount.",
+      "priority": "LOW"
+    },
+    {
+      "area": "POST /api/prescriptions schema",
+      "issue": "Server accepts but silently drops unknown 'medications' field; canonical field is 'items'. Documenting only; UI uses correct field.",
+      "priority": "LOW"
+    }
+  ],
+  "action_items": [
+    "(Optional) Add per-field data-testid attributes to medication rows in PrescriptionDialog and invoice line items in InvoiceDialog for cleaner Playwright tests.",
+    "(Optional) Align spec wording: invoice create button testid is 'add-invoice-btn' (not 'add-inv-btn')."
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "test_credentials": "Loaded from /app/memory/test_credentials.md — all 4 demo accounts working"
+}
